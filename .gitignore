@@ -1,0 +1,6 @@
+
+.env
+ia_generativa_venv/
+data/chroma_db/
+__pycache__/
+*.pyc
