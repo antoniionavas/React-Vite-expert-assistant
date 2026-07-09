@@ -13,17 +13,20 @@ from typing import TypedDict
 
 # 1. CONFIGURACIÓN DE LA PÁGINA Y CARGA DE LA API KEY
 
-st.set_page_config(page_title="Asistente React + Vite", page_icon="⚛️")
+st.set_page_config(page_title="ReactFlow AI", page_icon="⚛️")
 
 load_dotenv()
 
-GEMINI_API_KEY = st.secrets.get("GEMINI_API_KEY", os.getenv("GEMINI_API_KEY"))
+try:
+    GEMINI_API_KEY = st.secrets.get("GEMINI_API_KEY")
+except Exception:
+    GEMINI_API_KEY = None
 
 if not GEMINI_API_KEY:
-    st.error(
-        "No se encontró GEMINI_API_KEY. Configúrala en tu archivo .env "
-        "(local) o en los Secrets de Streamlit Cloud (despliegue)."
-    )
+    GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+
+if not GEMINI_API_KEY:
+    st.error("No se encontró GEMINI_API_KEY ni en los Secrets de Streamlit ni en el archivo .env.")
     st.stop()
 
 # 2. RUTAS DEL PROYECTO
@@ -67,7 +70,7 @@ FORMATO
 """
 
 
-# 3. RECURSOS CACHEADOS (se crean una sola vez, no en cada rerun)
+# 3. RECURSOS CACHEADOS
 
 @st.cache_resource
 def cargar_cliente_gemini():
@@ -87,7 +90,6 @@ def cargar_vectorstore():
         task_type="RETRIEVAL_QUERY",
     )
 
-    # Si la base vectorial ya existe en disco (por ejemplo, en local, tras ejecutar el notebook), se reutiliza directamente.
     if os.path.exists(PERSIST_DIR):
         return Chroma(
             persist_directory=PERSIST_DIR,
@@ -95,7 +97,6 @@ def cargar_vectorstore():
             embedding_function=query_embeddings,
         )
 
-    # Si no existe (por ejemplo, en un despliegue nuevo en Streamlit Cloud, donde data/chroma_db/ no se sube al repositorio), se construye desde cero a partir de los documentos en data/docs/.
     with st.spinner("Construyendo la base de conocimiento por primera vez..."):
         loader = DirectoryLoader(
             "data/docs",
@@ -130,7 +131,7 @@ client = cargar_cliente_gemini()
 vectorstore_query = cargar_vectorstore()
 
 
-# 4. GRAFO DE LANGGRAPH (idéntico al del notebook)
+# 4. GRAFO DE LANGGRAPH
 
 class AgentState(TypedDict):
     pregunta: str
@@ -158,17 +159,23 @@ PREGUNTA DEL USUARIO:
 
     contents = historial + [{"role": "user", "parts": [{"text": mensaje_actual}]}]
 
-    response = client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=contents,
-        config={"system_instruction": SYSTEM_PROMPT},
-    )
+    try:
+        response = client.models.generate_content(
+            model="gemini-1.5-flash",
+            contents=contents,
+            config={"system_instruction": SYSTEM_PROMPT},
+        )
+        
+        nuevo_historial = historial + [
+            {"role": "user", "parts": [{"text": mensaje_actual}]},
+            {"role": "model", "parts": [{"text": response.text}]},
+        ]
+        return {"respuesta": response.text, "historial": nuevo_historial}
 
-    nuevo_historial = historial + [
-        {"role": "user", "parts": [{"text": mensaje_actual}]},
-        {"role": "model", "parts": [{"text": response.text}]},
-    ]
-    return {"respuesta": response.text, "historial": nuevo_historial}
+    except Exception as e:
+        print(f"Error técnico detectado: {e}")
+        mensaje_error = "⚠️ Lo siento, los servidores están teniendo mucha demanda en este momento. Por favor, intenta hacerme la misma pregunta en unos segundos."
+        return {"respuesta": mensaje_error, "historial": historial}
 
 
 @st.cache_resource
@@ -184,10 +191,10 @@ def construir_agente():
 
 agente = construir_agente()
 
-# 5. ESTADO DE LA SESIÓN (historial visual + thread_id del checkpointer)
+# 5. ESTADO DE LA SESIÓN
 
 if "mensajes" not in st.session_state:
-    st.session_state.mensajes = []  # para pintar el chat en pantalla
+    st.session_state.mensajes = []
 
 if "thread_id" not in st.session_state:
     import uuid
@@ -196,30 +203,98 @@ if "thread_id" not in st.session_state:
 
 # 6. INTERFAZ DE CHAT
 
+st.markdown("""
+    <style>
+    .stChatInput {
+        bottom: 100px !important;
+    }
+    
+    .stAppToolbar{
+                background-color: #f9f9fb !important; 
+    }
+    
+    .st-emotion-cache-128upt6{
+        background-color: #f9f9fb !important; 
+    }
+    
+    .stApp { 
+        background-color: #f9f9fb !important; 
+    }
+    
+    footer {
+        visibility: hidden;
+    }
 
-st.title("Asistente Experto en React + Vite")
-st.caption("Pregúntame sobre setup con Vite, componentes, props, state, hooks, routing o formularios.")
+    .footer-fixed {
+        position: fixed;
+        left: 0;
+        bottom: 0;
+        width: 100%;
+        background-color: #f9f9fb !important;
+        text-align: center;
+        padding: 20px 0;
+        border-top: 1px solid #e0e0e0;
+        z-index: 999;
+        color: #888;
+        font-size: 0.9rem;
+    }
 
-# Pintar el historial de mensajes ya existente
+    </style>
+""", unsafe_allow_html=True)
+
+
+with st.sidebar:
+    st.markdown("## ⚛️ React + ⚡ Vite")
+    st.write("---")
+    st.caption("ReactFlow AI")
+    
+    if st.button("Nuevo Chat", use_container_width=True):
+        st.session_state.mensajes = []
+        import uuid
+        st.session_state.thread_id = str(uuid.uuid4())
+        st.rerun()
+    
+    st.markdown("### Historial de Consultas")
+    st.info("Desarrollo moderno, rápido y modular.")
+
+col1, col2 = st.columns([0.7, 0.3])
+with col1:
+    st.title("ReactFlow AI")
+with col2:
+    st.markdown("""
+        <div style="display: flex; gap: 10px; justify-content: flex-end;">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/a/a7/React-icon.svg" width="50">
+            <img src="https://vitejs.dev/logo.svg" width="50">
+        </div>
+    """, unsafe_allow_html=True)
+
+st.markdown("Tu asistente experto en React y Vite. ¿En qué puedo ayudarte? Explora temas como hooks, props, configuración de Vite o gestión de estado.")
+
 for mensaje in st.session_state.mensajes:
     with st.chat_message(mensaje["role"]):
         st.markdown(mensaje["content"])
 
-# Input de chat: aparece fijo en la parte inferior de la página
-pregunta_usuario = st.chat_input("Escribe tu pregunta sobre React o Vite...")
-
-if pregunta_usuario:
-    # Mostrar el mensaje del usuario inmediatamente
-    st.session_state.mensajes.append({"role": "user", "content": pregunta_usuario})
+if prompt := st.chat_input("Escribe tu duda sobre el desarrollo..."):
+    st.session_state.mensajes.append({"role": "user", "content": prompt})
     with st.chat_message("user"):
-        st.markdown(pregunta_usuario)
+        st.markdown(prompt)
 
-    # Invocar al agente 
     with st.chat_message("assistant"):
-        with st.spinner("Pensando..."):
+        with st.spinner("Buscando en la documentación..."):
             config = {"configurable": {"thread_id": st.session_state.thread_id}}
-            resultado = agente.invoke({"pregunta": pregunta_usuario}, config=config)
+            resultado = agente.invoke({"pregunta": prompt}, config=config)
             respuesta = resultado["respuesta"]
             st.markdown(respuesta)
 
     st.session_state.mensajes.append({"role": "assistant", "content": respuesta})
+
+
+# 7. Footer 
+st.markdown(
+    """
+    <div class="footer-fixed">
+        Desarrollado por <strong>Antonio Navas Barbado</strong> © 2026 | Versión v1.0.0
+    </div>
+    """, 
+    unsafe_allow_html=True
+)
