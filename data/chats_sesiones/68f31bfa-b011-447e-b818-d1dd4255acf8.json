@@ -1,0 +1,32 @@
+{
+  "0f064824-3b3a-4d31-a1ad-bb424e335a65": {
+    "titulo": null,
+    "mensajes": []
+  },
+  "360b12ae-afb2-429e-87f0-8e052d69df78": {
+    "titulo": "Creame componente",
+    "mensajes": [
+      {
+        "role": "user",
+        "content": "CREAME UN COMPONENTE"
+      },
+      {
+        "role": "assistant",
+        "content": "¡Claro que sí! Crear un componente en React es muy sencillo. Como tu mentor, te guiaré paso a paso para que entiendas cómo se estructura.\n\nUn **componente** es simplemente una función de JavaScript que devuelve JSX (la descripción de lo que se verá en la pantalla, que es muy parecido a HTML). \n\n### Reglas importantes que debes recordar:\n1. **La primera letra siempre va en mayúscula**: Por ejemplo, `Saludo` en lugar de `saludo`. React usa esto para diferenciar tus componentes de las etiquetas HTML normales (como `<div>` o `<h1>`).\n2. **Debe retornar JSX**: Todo lo que quieras que se dibuje en la pantalla debe ir dentro del `return`.\n3. **Exportarlo**: Usamos `export default` para que puedas usarlo en otros archivos de tu proyecto.\n\n---\n\n### Ejemplo 1: Tu primer componente básico\n\nVamos a crear un componente llamado `Saludo`. Puedes guardarlo en un archivo llamado `Saludo.jsx`:\n\n```jsx\n// Saludo.jsx\nfunction Saludo() {\n  return (\n    <div style={{ border: '1px solid #ccc', padding: '10px', margin: '10px' }}>\n      <h1>¡Hola, bienvenido a React!</h1>\n      <p>Este es tu primer componente personalizado.</p>\n    </div>\n  )\n}\n\nexport default Saludo\n```\n\n---\n\n### ¿Cómo usamos este componente? (El árbol de componentes)\n\nUna de las mayores ventajas de React es la **reutilización**. Para mostrar este saludo en tu aplicación, debes importarlo dentro de tu componente principal (normalmente llamado `App.jsx`):\n\n```jsx\n// App.jsx\nimport Saludo from './Saludo'\n\nfunction App() {\n  return (\n    <div>\n      {/* Podemos usar el componente tantas veces como queramos */}\n      <Saludo />\n      <Saludo />\n    </div>\n  )\n}\n\nexport default App\n```\n\n### ¿Qué acabamos de hacer aquí?\nAl meter `<Saludo />` dentro de `App`, estamos creando un **árbol de componentes** (*component tree*). React renderizará dos tarjetas de saludo idénticas en la pantalla. Si en el futuro quieres cambiar el diseño o el texto del saludo, solo tendrás que modificar el archivo `Saludo.jsx` una sola vez.\n\n¿Te gustaría que le añadamos **props** para que cada saludo pueda mostrar un nombre diferente, o prefieres que le añadamos algo de **estado** (state) para hacerlo interactivo? ¡Dime qué te gustaría aprender a continuación!"
+      }
+    ]
+  },
+  "78580f0f-42f2-4736-a4d8-729c337f930f": {
+    "titulo": "Explicame crear estilos",
+    "mensajes": [
+      {
+        "role": "user",
+        "content": "explicame como crear estilos"
+      },
+      {
+        "role": "assistant",
+        "content": "Antes de empezar, debo aclararte que **el contexto recuperado de nuestra base de conocimiento no contiene información sobre cómo aplicar estilos** en React y Vite (solo habla del setup del proyecto, el punto de entrada y el estado). \n\nSin embargo, como tu mentor de React y Vite, con gusto te explicaré de forma detallada y paso a paso las formas más comunes y recomendadas de dar estilo a tus componentes.\n\nEn React y Vite existen tres métodos principales para aplicar estilos, yendo desde el más sencillo al más estructurado:\n\n---\n\n### 1. Estilos en línea (Inline Styles)\nEs la forma más directa de aplicar estilos a un elemento de JSX. En lugar de pasar una cadena de texto (como harías en HTML), en React pasas un **objeto de JavaScript**.\n\n```jsx\nfunction MiComponente() {\n  const estiloBoton = {\n    backgroundColor: '#4CAF50', // Se usa camelCase en lugar de kebab-case (background-color)\n    color: 'white',\n    padding: '10px 20px',\n    border: 'none',\n    borderRadius: '5px',\n    cursor: 'pointer'\n  }\n\n  return (\n    <button style={estiloBoton}>\n      ¡Haz clic aquí!\n    </button>\n  )\n}\n```\n\n*   **Nota clave:** Usamos llaves dobles si lo ponemos directamente en el elemento: `style={{ color: 'red' }}`. Las llaves externas son para decirle a JSX \"aquí va código JavaScript\" y las internas definen el objeto de estilos.\n\n---\n\n### 2. Importar archivos CSS estándar (Recomendado para empezar)\nVite tiene soporte nativo para CSS, lo que significa que puedes crear un archivo `.css` normal e importarlo directamente en tu componente de React.\n\n**Paso 1:** Crea un archivo llamado `Boton.css`:\n```css\n/* Boton.css */\n.boton-primario {\n  background-color: #008CBA;\n  color: white;\n  padding: 12px 24px;\n  border-radius: 4px;\n}\n```\n\n**Paso 2:** impórtalo en tu componente `Boton.jsx`:\n```jsx\nimport './Boton.css' // Vite se encarga de cargar este archivo automáticamente\n\nfunction Boton() {\n  // ATENCIÓN: Usamos \"className\" en lugar de \"class\" porque \"class\" es una palabra reservada en JavaScript\n  return (\n    <button className=\"boton-primario\">\n      Enviar\n    </button>\n  )\n}\n```\n\n---\n\n### 3. CSS Modules (Evita conflictos de nombres)\nCuando tu aplicación crece, es fácil que repitas nombres de clases (por ejemplo, tener un `.titulo` en varios componentes) y que se pisen entre sí. Vite soporta **CSS Modules** de forma nativa para solucionar esto. Solo tienes que añadir `.module.css` al nombre del archivo.\n\n**Paso 1:** Crea `Tarjeta.module.css`:\n```css\n.tarjeta {\n  border: 1px solid #ccc;\n  padding: 16px;\n  border-radius: 8px;\n}\n```\n\n**Paso 2:** Impórtalo como un objeto en tu componente:\n```jsx\nimport styles from './Tarjeta.module.css'\n\nfunction Tarjeta() {\n  // Vite generará un nombre de clase único automáticamente (ej. Tarjeta_tarjeta__a1b2c)\n  return (\n    <div className={styles.tarjeta}>\n      <h3>Título de la tarjeta</h3>\n    </div>\n  )\n}\n```\n\n### Resumen para empezar:\n1. Para cosas rápidas o dinámicas que dependen de una variable de React: usa **Estilos en línea**.\n2. Para la mayoría de tus componentes al inicio: crea un archivo `.css` e impórtalo con `import './mi-estilo.css'`. No olvides usar siempre `className` en tus etiquetas de JSX."
+      }
+    ]
+  }
+}

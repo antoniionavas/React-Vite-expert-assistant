@@ -1,6 +1,8 @@
 import os
-import streamlit as st
+import json
 import uuid
+from pathlib import Path
+import streamlit as st
 from dotenv import load_dotenv
 
 from langchain_community.document_loaders import DirectoryLoader, TextLoader
@@ -170,7 +172,7 @@ PREGUNTA DEL USUARIO:
 
     try:
         response = client.models.generate_content(
-            model="gemini-1.5-flash",
+            model="gemini-flash-latest",
             contents=contents,
             config={"system_instruction": SYSTEM_PROMPT},
         )
@@ -200,17 +202,53 @@ def construir_agente():
 
 agente = construir_agente()
 
-# 5. ESTADO DE LA SESIÓN
+# 5. ESTADO DE LA SESIÓN 
+
+CHATS_DIR = Path("data/chats_sesiones")
+CHATS_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _ruta_sesion(browser_id: str) -> Path:
+    return CHATS_DIR / f"{browser_id}.json"
+
+
+def cargar_chats(browser_id: str) -> dict:
+    ruta = _ruta_sesion(browser_id)
+    if ruta.exists():
+        try:
+            with open(ruta, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return {}
+    return {}
+
+
+def guardar_chats(browser_id: str, chats: dict):
+    with open(_ruta_sesion(browser_id), "w", encoding="utf-8") as f:
+        json.dump(chats, f, ensure_ascii=False, indent=2)
+
+
+# Identificador estable guardado en la URL (query param): a diferencia de
+# session_state, la URL SÍ sobrevive a un refresco de página (F5), así
+# que lo usamos para recuperar los chats correctos desde disco.
+if "bid" not in st.query_params:
+    st.query_params["bid"] = str(uuid.uuid4())
+
+browser_id = st.query_params["bid"]
 
 if "chats" not in st.session_state:
-    st.session_state.chats = {}
+    st.session_state.chats = cargar_chats(browser_id)
 
 if "current_thread_id" not in st.session_state:
-    nuevo_id = str(uuid.uuid4())
-    st.session_state.current_thread_id = nuevo_id
-    st.session_state.chats[nuevo_id] = {"titulo": None, "mensajes": []}
+    if st.session_state.chats:
+        # Recupera el último chat usado (el más reciente en el diccionario)
+        st.session_state.current_thread_id = list(st.session_state.chats.keys())[-1]
+    else:
+        nuevo_id = str(uuid.uuid4())
+        st.session_state.current_thread_id = nuevo_id
+        st.session_state.chats[nuevo_id] = {"titulo": None, "mensajes": []}
+        guardar_chats(browser_id, st.session_state.chats)
 
-# Función auxiliar para generar títulos
 def generar_titulo_inteligente(texto):
     stop_words = {"como", "quiero", "que", "me", "explicas", "explicar", "haz", "ayuda", "sobre", "una", "un", "las", "los", "el", "es", "en", "para"}
     palabras = [p for p in texto.lower().replace("?", "").split() if p not in stop_words]
@@ -258,9 +296,38 @@ st.markdown("""
         font-size: 0.9rem;
     }
 
+    .block-container {
+        padding-bottom: 180px;
+    }
+
+    @media (max-width: 640px) {
+
+        .stChatInput {
+            bottom: 70px !important;
+        }
+
+        .stApp img {
+            width: 32px !important;
+        }
+
+        .footer-fixed {
+            font-size: 0.75rem;
+            padding: 10px 0;
+        }
+
+        .block-container {
+            padding-bottom: 140px;
+            padding-left: 1rem !important;
+            padding-right: 1rem !important;
+        }
+
+        h1 {
+            font-size: 1.5rem !important;
+        }
+    }
+
     </style>
 """, unsafe_allow_html=True)
-
 
 with st.sidebar:
     st.markdown("## ⚛️ React + ⚡ Vite")
@@ -271,6 +338,7 @@ with st.sidebar:
         nuevo_id = str(uuid.uuid4())
         st.session_state.current_thread_id = nuevo_id
         st.session_state.chats[nuevo_id] = {"titulo": None, "mensajes": []}
+        guardar_chats(browser_id, st.session_state.chats)
         st.rerun()
 
     st.markdown("### Historial de Consultas")
@@ -329,11 +397,13 @@ if prompt := st.chat_input("Escribe tu duda sobre el desarrollo..."):
             st.markdown(respuesta)
 
     chat_actual["mensajes"].append({"role": "assistant", "content": respuesta})
-    
+
+    guardar_chats(browser_id, st.session_state.chats)
+
     st.rerun()
 
 
-# 7. Footer 
+# 7. FOOTER 
 st.markdown(
     """
     <div class="footer-fixed">
